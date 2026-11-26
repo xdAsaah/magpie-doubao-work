@@ -2,6 +2,13 @@
 
 [English](README.en.md)
 
+> **本仓库是自用 fork**（上游：[3294798852/magpie-doubao-work](https://github.com/3294798852/magpie-doubao-work)），额外修复了工具回合回复被 Markdown/说明文字包裹时返回 `502 invalid_tool_call` 的问题（上游 [PR #3](https://github.com/3294798852/magpie-doubao-work/pull/3)）。安装本 fork 的固定版本：
+>
+> ```sh
+> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd1
+> magpie plugin use github:xdAsaah/magpie-doubao-work doubaowork
+> ```
+
 `magpie-doubao-work` 为 Magpie 提供豆包工作供应商 `doubaowork`，支持 Windows、Linux 和 macOS。通过豆包网页登录或账号 JSON 导入接入，提供模型发现、文本对话、function 工具调用、流式输出、额度查询和每日签到。
 
 ## 安装

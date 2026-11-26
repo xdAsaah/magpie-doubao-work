@@ -2,6 +2,13 @@
 
 [简体中文](README.md)
 
+> **Self-hosted fork** of [3294798852/magpie-doubao-work](https://github.com/3294798852/magpie-doubao-work), adding tolerant parsing for tool calls wrapped in Markdown or prose (upstream [PR #3](https://github.com/3294798852/magpie-doubao-work/pull/3)). Pin the fixed tag:
+>
+> ```sh
+> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd1
+> magpie plugin use github:xdAsaah/magpie-doubao-work doubaowork
+> ```
+
 `magpie-doubao-work` adds the `doubaowork` provider to Magpie on Windows, Linux and macOS. It supports browser sign-in, account JSON import, account model discovery, text chat, streaming, quota readings and daily check-in.
 
 ## Install
