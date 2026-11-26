@@ -6,7 +6,7 @@
 >
 > ```sh
 > magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd1
-> magpie plugin use github:xdAsaah/magpie-doubao-work doubaowork
+> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd1" doubaowork
 > ```
 
 `magpie-doubao-work` 为 Magpie 提供豆包工作供应商 `doubaowork`，支持 Windows、Linux 和 macOS。通过豆包网页登录或账号 JSON 导入接入，提供模型发现、文本对话、function 工具调用、流式输出、额度查询和每日签到。

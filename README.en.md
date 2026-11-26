@@ -6,7 +6,7 @@
 >
 > ```sh
 > magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd1
-> magpie plugin use github:xdAsaah/magpie-doubao-work doubaowork
+> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd1" doubaowork
 > ```
 
 `magpie-doubao-work` adds the `doubaowork` provider to Magpie on Windows, Linux and macOS. It supports browser sign-in, account JSON import, account model discovery, text chat, streaming, quota readings and daily check-in.
