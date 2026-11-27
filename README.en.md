@@ -6,16 +6,17 @@
 >
 > - request body cap 256 KB → 4 MB (`DOUBAO_WORK_MAX_BODY`, 64 KB–64 MB);
 > - forwards the upstream model menu's `total_window_size`/`max_output_tokens` as the model `limit`;
-> - message count cap 100 → 1000.
+> - message count cap 100 → 1000;
+> - **the upstream full-projection limit is 262144 characters** (262144 ASCII succeeds, 262145 returns `710020202`): the plugin trims the oldest turns and oversized tool outputs to fit, and says so in the prompt; when the tool definitions alone exceed it, it returns an explicit `context_too_large` error.
 >
 > Pin the fixed tag:
 >
 > ```sh
-> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd2
-> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd2" doubaowork
+> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd3
+> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd3" doubaowork
 > ```
 >
-> For long threads, set this model's Codex window in Magpie to about **280000** (the upstream total window is ~300k, leaving room for the server prompt and output); otherwise Codex keeps growing toward 1M and hits the request-body cap.
+> For long threads, set this model's Codex window in Magpie to about **280000** (the upstream total window is ~300k, leaving room for the server prompt and output); otherwise Codex keeps growing toward 1M and hits the request-body cap. Note the per-request projection is still hard-capped at 262144 characters; the plugin trims automatically.
 
 `magpie-doubao-work` adds the `doubaowork` provider to Magpie on Windows, Linux and macOS. It supports browser sign-in, account JSON import, account model discovery, text chat, streaming, quota readings and daily check-in.
 

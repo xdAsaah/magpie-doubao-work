@@ -87,20 +87,86 @@ export function parseToolOptions(value) {
   return {tools,tool_choice:choice,parallel_tool_calls:value.parallel_tool_calls !== false};
 }
 
+export const MAX_PROMPT_CHARS = (() => {
+  const value = Number(process.env.DOUBAO_WORK_MAX_CHARS);
+  return Number.isSafeInteger(value) && value >= 4096 && value <= 4*1024*1024 ? value : 262144;
+})();
+const TRIM_NOTE = 'Earlier conversation turns were omitted or truncated to fit the upstream 262144-character input limit.';
+
+function grouped(messages) {
+  const head = [], turns = [];
+  let index = 0;
+  while (index < messages.length && ['system','developer'].includes(messages[index].role))
+    head.push(messages[index++]);
+  for (; index < messages.length; index++) {
+    const message = messages[index];
+    if (message.role === 'user' || !turns.length) turns.push([message]);
+    else turns.at(-1).push(message);
+  }
+  return {head, turns};
+}
+
+// The upstream rejects any full projection over 262144 UTF-16 code units with
+// 710020202 (common invalid param). Keep the newest complete turns and shrink
+// oversized tool outputs rather than sending a request that cannot succeed.
+function fitPrompt(messages, measure, budget) {
+  const {head, turns} = grouped(messages);
+  const build = count => [...head, ...turns.slice(turns.length - count).flat()];
+  let candidate = build(turns.length);
+  if (measure(candidate) <= budget) return {messages: candidate, trimmed: false};
+  if (!turns.length) return {messages: candidate, trimmed: true};
+  let low = 1, high = turns.length, best = 0;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (measure(build(middle)) <= budget) { best = middle; high = middle - 1; }
+    else low = middle + 1;
+  }
+  candidate = best ? build(best) : [...head, ...(turns.at(-1) || [])];
+  let size = measure(candidate);
+  while (size > budget) {
+    let index = -1, largest = 0;
+    for (const [position, message] of candidate.entries()) {
+      const length = typeof message.content === 'string' ? message.content.length : 0;
+      if (length > largest && message.role !== 'system' && message.role !== 'developer') {
+        index = position; largest = length;
+      }
+    }
+    for (const [position, message] of candidate.entries()) {
+      if (index >= 0) break;
+      const length = typeof message.content === 'string' ? message.content.length : 0;
+      if (length > largest) { index = position; largest = length; }
+    }
+    if (index < 0) break;
+    const keep = Math.max(0, largest - (size - budget + 64));
+    candidate = candidate.map((message, position) => position === index
+      ? {...message, content: message.content.slice(0,keep) + `\n[truncated ${largest-keep} characters]`}
+      : message);
+    size = measure(candidate);
+  }
+  if (size > budget)
+    throw fail(413, `完整提示超过豆包接口 ${MAX_PROMPT_CHARS} 字符上限，且无法安全裁剪。`, 'context_too_large');
+  return {messages: candidate, trimmed: true};
+}
+
 export function createToolTurn(body) {
   const selected = object(body.tool_choice) ? body.tool_choice.function.name : undefined;
   const tools = body.tool_choice === 'none' ? [] : (body.tools || []).filter(tool => !selected || tool.function.name === selected);
+  const budget = MAX_PROMPT_CHARS - TRIM_NOTE.length - 1;
   if (!tools.length) {
-    const prompt = body.messages.length === 1 && body.messages[0].role === 'user'
-      ? body.messages[0].content : JSON.stringify(body.messages);
-    return {prompt,active:false};
+    const measure = messages => (messages.length === 1 && messages[0].role === 'user'
+      ? messages[0].content : JSON.stringify(messages)).length;
+    const fitted = fitPrompt(body.messages, measure, budget);
+    let prompt = fitted.messages.length === 1 && fitted.messages[0].role === 'user'
+      ? fitted.messages[0].content : JSON.stringify(fitted.messages);
+    if (fitted.trimmed) prompt = TRIM_NOTE + '\n' + prompt;
+    return {prompt,active:false,trimmed:fitted.trimmed};
   }
   const forced = body.tool_choice === 'required' || selected !== undefined;
   const parallel = body.parallel_tool_calls !== false;
   const marker = 'magpie_calls_'+randomUUID().replaceAll('-','');
   const names = new Set(tools.map(tool => tool.function.name));
   const example = {[marker]:[{name:tools[0].function.name,arguments:{}}]};
-  const instruction = [
+  const lines = [
     'You are replying to a client that executes its own function tools.',
     'The JSON below contains tool definitions and the complete conversation with role labels, call IDs and tool results.',
     'Follow the system and developer instructions in that conversation.',
@@ -110,7 +176,12 @@ export function createToolTurn(body) {
     'The client will execute requested tools and provide results in a subsequent message. Use those results to continue the conversation.',
     forced ? 'A tool call is required in this turn.' : 'You may answer in ordinary text when no tool is needed.',
     parallel ? 'You may request multiple independent calls in the array.' : 'Return at most one call in the array.',
-  ].join('\n');
+  ];
+  const instruction = lines.join('\n');
+  const measure = messages => instruction.length + 1 + JSON.stringify({tools,messages}).length;
+  const fitted = fitPrompt(body.messages, measure, budget);
+  const prompt = (fitted.trimmed ? lines.concat(TRIM_NOTE).join('\n') : instruction)
+    + '\n' + JSON.stringify({tools,messages:fitted.messages});
 
   function parse(content) {
     const value = markerObject(content,marker);
@@ -130,7 +201,7 @@ export function createToolTurn(body) {
     return {tool_calls};
   }
 
-  return {active:true,prompt:instruction+'\n'+JSON.stringify({tools,messages:body.messages}),parse};
+  return {active:true,prompt,trimmed:fitted.trimmed,parse};
 }
 
 export async function* toolDeltas(deltas,turn) {

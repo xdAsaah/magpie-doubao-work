@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseChat,completionChunks} from '../native/completion.mjs';
-import {createToolTurn,toolDeltas} from '../native/tool-calling.mjs';
+import {createToolTurn,toolDeltas,MAX_PROMPT_CHARS} from '../native/tool-calling.mjs';
 import {createDoubaoClient} from '../native/doubao-client.mjs';
 
 const tool={type:'function',function:{name:'read',description:'Read a text file',
@@ -171,4 +171,23 @@ test('长会话的消息数量上限放宽到 1000 条',()=>{
   assert.equal(parseChat({...input,messages}).messages.length,1000);
   assert.throws(()=>parseChat({...input,messages:[...messages,{role:'assistant',content:'extra'}]}),
     error=>error.status===400);
+});
+
+test('完整投影超过上游字符上限时裁剪历史且保留最新工具调用',()=>{
+  const big='x'.repeat(4000);
+  const messages=Array.from({length:120},(_,index)=>({
+    role:index%2?'assistant':'user',content:big,
+  }));
+  const turn=createToolTurn(parseChat({...input,messages}));
+  assert.ok(turn.prompt.length<=MAX_PROMPT_CHARS);
+  assert.equal(turn.trimmed,true);
+  assert.match(turn.prompt,/omitted or truncated/);
+  const result=turn.parse('```json\n'+wire(turn,[{name:'read',arguments:{path:'file.txt'}}])+'\n```');
+  assert.equal(result.tool_calls.length,1);
+});
+
+test('单条超长用户消息也会被裁剪到上游字符上限内',()=>{
+  const turn=createToolTurn(parseChat({...input,messages:[{role:'user',content:'x'.repeat(300000)}]}));
+  assert.ok(turn.prompt.length<=MAX_PROMPT_CHARS);
+  assert.equal(turn.trimmed,true);
 });

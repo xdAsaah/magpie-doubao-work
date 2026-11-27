@@ -6,16 +6,17 @@
 >
 > - 请求体上限 256KB → 4MB（`DOUBAO_WORK_MAX_BODY` 可调，64KB–64MB）；
 > - 从上游模型菜单转发 `total_window_size`/`max_output_tokens` 作为模型 `limit`；
-> - 消息数量上限 100 → 1000。
+> - 消息数量上限 100 → 1000；
+> - **上游完整投影上限 262144 字符**（实测 262144 ASCII 成功、262145 返回 `710020202`）：插件会裁剪最老轮次和超大工具结果以适配，并在提示中标注；工具定义本身超限时返回明确的 `context_too_large` 错误。
 >
 > 安装本 fork 的固定版本：
 >
 > ```sh
-> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd2
-> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd2" doubaowork
+> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd3
+> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd3" doubaowork
 > ```
 >
-> 长会话建议在 Magpie 里把 Codex 的该模型窗口设为 **280000** 左右（总窗口约 300k，需预留服务端提示与输出），否则 Codex 会按 1M 继续增长并撞上请求体上限。
+> 长会话建议在 Magpie 里把 Codex 的该模型窗口设为 **280000** 左右（总窗口约 300k，需预留服务端提示与输出），否则 Codex 会按 1M 继续增长并撞上请求体上限。注意真正每次可发送的投影还受 262144 字符硬上限约束，插件会自动裁剪。
 
 `magpie-doubao-work` 为 Magpie 提供豆包工作供应商 `doubaowork`，支持 Windows、Linux 和 macOS。通过豆包网页登录或账号 JSON 导入接入，提供模型发现、文本对话、function 工具调用、流式输出、额度查询和每日签到。
 
