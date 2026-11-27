@@ -163,3 +163,12 @@ test('容错解析只接受完整 JSON，marker 文本与普通文本的原有�
   const required=createToolTurn(parseChat({...input,tool_choice:'required'}));
   assert.throws(()=>required.parse('普通文本'),error=>error.type==='invalid_tool_call');
 });
+
+test('长会话的消息数量上限放宽到 1000 条',()=>{
+  const messages=Array.from({length:1000},(_,index)=>({
+    role:index%2?'assistant':'user',content:'message '+index,
+  }));
+  assert.equal(parseChat({...input,messages}).messages.length,1000);
+  assert.throws(()=>parseChat({...input,messages:[...messages,{role:'assistant',content:'extra'}]}),
+    error=>error.status===400);
+});

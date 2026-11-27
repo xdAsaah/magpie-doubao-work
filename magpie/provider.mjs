@@ -12,6 +12,15 @@ import {chatResponse,errorResponse} from './response.mjs';
 const ID = 'doubaowork';
 const API = 'https://www.doubao.com/v1';
 const NPM = '@ai-sdk/openai-compatible';
+// Codex resends the whole conversation on every turn and its compaction request
+// is that conversation too. The old 256 KB ceiling refused both once a long
+// thread grew, which read as "context window full"; the upstream accepted a
+// 443 KB flattened prompt without complaint. The cap stays configurable so a
+// deployment can tighten it without a release.
+const MAX_REQUEST_BYTES = (() => {
+  const value = Number(process.env.DOUBAO_WORK_MAX_BODY);
+  return Number.isSafeInteger(value) && value >= 64*1024 && value <= 64*1024*1024 ? value : 4*1024*1024;
+})();
 const fail = (status,message,type = 'invalid_request_error') => Object.assign(new Error(message),{status,type});
 const freshState = () => ({state:'ready'});
 
@@ -36,8 +45,15 @@ function ready(auth,now) {
   throw error;
 }
 
-function describeModel(id,name = id) {
+function describeModel(id,name = id,extra = {}) {
+  // The upstream model menu carries the verified window and reasoning metadata;
+  // forward it so every agent sees the real window instead of Magpie's default.
+  const context = Number(extra?.total_window_size ?? extra?.context_window);
+  const output = Number(extra?.max_output_tokens ?? extra?.output_window_size);
+  const limit = Number.isSafeInteger(context) && context > 0
+    ? {context,...(Number.isSafeInteger(output) && output > 0 ? {output} : {})} : undefined;
   return {id,providerID:ID,name,api:{id,url:API,npm:NPM},temperature:false,
+    ...(limit ? {limit} : {}),
     capabilities:{temperature:false,reasoning:false,attachment:false,toolcall:true,
       input:{text:true,image:false,audio:false,video:false,pdf:false},
       output:{text:true,image:false,audio:false,video:false,pdf:false}},
@@ -55,7 +71,7 @@ export function createDoubaoPlugin(input, {readDevice = readDesktopDeviceId,
   async function modelsFor(session,options) {
     if (doubao.modelDetails) {
       const models = await doubao.modelDetails(session,options);
-      return Object.fromEntries(Object.entries(models).map(([id,model]) => [id,describeModel(id,model.name)]));
+      return Object.fromEntries(Object.entries(models).map(([id,model]) => [id,describeModel(id,model.name,model.extra)]));
     }
     const ids = await doubao.models(session,options);
     return Object.fromEntries(ids.map(id => [id,describeModel(id)]));
@@ -158,9 +174,11 @@ export function createDoubaoPlugin(input, {readDevice = readDesktopDeviceId,
       }
       if (request.method !== 'POST' || target.pathname !== '/v1/chat/completions')
         throw fail(404,'豆包插件仅提供 models 和 chat/completions。');
-      if (Number(request.headers.get('content-length')) > 262144) throw fail(413,'请求体过大。');
+      if (Number(request.headers.get('content-length')) > MAX_REQUEST_BYTES)
+        throw fail(413,`请求体过大（上限 ${MAX_REQUEST_BYTES} 字节）。`);
       const text = await request.text();
-      if (Buffer.byteLength(text) > 262144) throw fail(413,'请求体过大。');
+      if (Buffer.byteLength(text) > MAX_REQUEST_BYTES)
+        throw fail(413,`请求体过大（上限 ${MAX_REQUEST_BYTES} 字节）。`);
       let value;
       try { value = JSON.parse(text); } catch { throw fail(400,'JSON 请求格式有误。'); }
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw fail(400,'请提交 JSON 对象。');

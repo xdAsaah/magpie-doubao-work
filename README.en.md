@@ -2,12 +2,20 @@
 
 [简体中文](README.md)
 
-> **Self-hosted fork** of [3294798852/magpie-doubao-work](https://github.com/3294798852/magpie-doubao-work), adding tolerant parsing for tool calls wrapped in Markdown or prose (upstream [PR #3](https://github.com/3294798852/magpie-doubao-work/pull/3)). Pin the fixed tag:
+> **Self-hosted fork** of [3294798852/magpie-doubao-work](https://github.com/3294798852/magpie-doubao-work), adding tolerant parsing for tool calls wrapped in Markdown or prose (upstream [PR #3](https://github.com/3294798852/magpie-doubao-work/pull/3)), plus the long-thread 413/context-full fix:
+>
+> - request body cap 256 KB → 4 MB (`DOUBAO_WORK_MAX_BODY`, 64 KB–64 MB);
+> - forwards the upstream model menu's `total_window_size`/`max_output_tokens` as the model `limit`;
+> - message count cap 100 → 1000.
+>
+> Pin the fixed tag:
 >
 > ```sh
-> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd1
-> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd1" doubaowork
+> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd2
+> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd2" doubaowork
 > ```
+>
+> For long threads, set this model's Codex window in Magpie to about **280000** (the upstream total window is ~300k, leaving room for the server prompt and output); otherwise Codex keeps growing toward 1M and hits the request-body cap.
 
 `magpie-doubao-work` adds the `doubaowork` provider to Magpie on Windows, Linux and macOS. It supports browser sign-in, account JSON import, account model discovery, text chat, streaming, quota readings and daily check-in.
 
@@ -80,7 +88,7 @@ Version 0.6.0 supports client-side function tools with `auto`, `none`, `required
 
 Version 0.6.1 fixes premature SSE termination, missed full-message snapshots and duplicate mixed chunks. It also propagates standard upstream token usage. See the [short-response investigation and acceptance](docs/sse-output.md).
 
-Constrained decoding with `strict=true`, custom grammar tools, structured output, images and workflows remain pending. Context and output limits also need upstream metadata.
+Constrained decoding with `strict=true`, custom grammar tools, structured output, images and workflows remain pending. Context and output limits are forwarded as `limit` when the upstream model menu provides them; they are not guessed otherwise.
 
 To verify a source checkout, use Node.js 22 or newer and run the following commands.
 

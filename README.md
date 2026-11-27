@@ -2,12 +2,20 @@
 
 [English](README.en.md)
 
-> **本仓库是自用 fork**（上游：[3294798852/magpie-doubao-work](https://github.com/3294798852/magpie-doubao-work)），额外修复了工具回合回复被 Markdown/说明文字包裹时返回 `502 invalid_tool_call` 的问题（上游 [PR #3](https://github.com/3294798852/magpie-doubao-work/pull/3)）。安装本 fork 的固定版本：
+> **本仓库是自用 fork**（上游：[3294798852/magpie-doubao-work](https://github.com/3294798852/magpie-doubao-work)），额外修复了工具回合回复被 Markdown/说明文字包裹时返回 `502 invalid_tool_call` 的问题（上游 [PR #3](https://github.com/3294798852/magpie-doubao-work/pull/3)），并修复长会话 413/上下文满：
+>
+> - 请求体上限 256KB → 4MB（`DOUBAO_WORK_MAX_BODY` 可调，64KB–64MB）；
+> - 从上游模型菜单转发 `total_window_size`/`max_output_tokens` 作为模型 `limit`；
+> - 消息数量上限 100 → 1000。
+>
+> 安装本 fork 的固定版本：
 >
 > ```sh
-> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd1
-> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd1" doubaowork
+> magpie plugin add github:xdAsaah/magpie-doubao-work#v0.6.3-xd2
+> magpie plugin use "github:xdAsaah/magpie-doubao-work#v0.6.3-xd2" doubaowork
 > ```
+>
+> 长会话建议在 Magpie 里把 Codex 的该模型窗口设为 **280000** 左右（总窗口约 300k，需预留服务端提示与输出），否则 Codex 会按 1M 继续增长并撞上请求体上限。
 
 `magpie-doubao-work` 为 Magpie 提供豆包工作供应商 `doubaowork`，支持 Windows、Linux 和 macOS。通过豆包网页登录或账号 JSON 导入接入，提供模型发现、文本对话、function 工具调用、流式输出、额度查询和每日签到。
 
@@ -80,7 +88,7 @@ magpie plugin use github:3294798852/magpie-doubao-work doubaowork
 
 0.6.1 修复 SSE 提前结束、完整快照漏读和混合增量重复输出，并传递上游提供的标准 token 用量。[短回复排查与验收](docs/sse-output.md)
 
-严格约束解码 `strict=true`、自定义 grammar 工具、结构化输出、图片和工作流待实现。模型上下文与输出上限仍待补充。
+严格约束解码 `strict=true`、自定义 grammar 工具、结构化输出、图片和工作流待实现。模型上下文与输出上限在上游模型菜单提供时会转发 `limit`，否则不猜测。
 
 从源码验收可运行以下命令，需要 Node.js 22 或更高版本。
 

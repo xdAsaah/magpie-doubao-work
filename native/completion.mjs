@@ -15,8 +15,8 @@ export function parseChat(value) {
   if (streamOptions != null && (typeof streamOptions !== 'object' || Array.isArray(streamOptions) ||
       streamOptions.include_usage !== undefined && typeof streamOptions.include_usage !== 'boolean'))
     throw fail(400, 'stream_options.include_usage 应为布尔值。');
-  if (!Array.isArray(value.messages) || value.messages.length < 1 || value.messages.length > 100)
-    throw fail(400, '请提供 1–100 条消息。');
+  if (!Array.isArray(value.messages) || value.messages.length < 1 || value.messages.length > 1000)
+    throw fail(400, '请提供 1–1000 条消息。');
   const messages = value.messages.map(message => {
     if (!['system', 'developer', 'user', 'assistant','tool'].includes(message?.role))
       throw fail(400, '消息角色有误。');
